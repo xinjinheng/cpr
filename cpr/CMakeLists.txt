@@ -28,7 +28,8 @@ add_library(cpr
         interceptor.cpp
         ssl_ctx.cpp
         curlmultiholder.cpp
-        multiperform.cpp)
+        multiperform.cpp
+        retry.cpp)
 
 add_library(cpr::cpr ALIAS cpr)
 
