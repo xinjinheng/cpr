@@ -46,9 +46,11 @@ MultiPerform::~MultiPerform() {
         session->isUsedInMultiPerform = false;
 
         // Remove easy handle from multi handle
-        const CURLMcode error_code = curl_multi_remove_handle(multicurl_->handle, session->curl_->handle);
-        if (error_code) {
-            std::cerr << "curl_multi_remove_handle() failed, code " << static_cast<int>(error_code) << '\n';
+        if (session->curl_ && session->curl_->handle) {
+            const CURLMcode error_code = curl_multi_remove_handle(multicurl_->handle, session->curl_->handle);
+            if (error_code) {
+                std::cerr << "curl_multi_remove_handle() failed, code " << static_cast<int>(error_code) << '\n';
+            }
         }
     }
 }
@@ -81,7 +83,9 @@ void MultiPerform::RemoveSession(const std::shared_ptr<Session>& session) {
     session->isUsedInMultiPerform = false;
 
     // Remove session from sessions_
-    auto it = std::find_if(sessions_.begin(), sessions_.end(), [&session](const std::pair<std::shared_ptr<Session>, HttpMethod>& pair) { return session->curl_->handle == pair.first->curl_->handle; });
+    auto it = std::find_if(sessions_.begin(), sessions_.end(), [&session](const std::pair<std::shared_ptr<Session>, HttpMethod>& pair) {
+        return (session->curl_ && session->curl_->handle) && (pair.first->curl_ && pair.first->curl_->handle) && (session->curl_->handle == pair.first->curl_->handle);
+    });
     if (it == sessions_.end()) {
         throw std::invalid_argument("Failed to find session!");
     }
@@ -105,9 +109,11 @@ void MultiPerform::DoMultiPerform() {
     // Do multi perform until every handle has finished
     int still_running{0};
     for (const auto& [session, _] : sessions_) {
-        const CURLMcode error_code = curl_multi_add_handle(multicurl_->handle, session->curl_->handle);
-        if (error_code && error_code != CURLM_ADDED_ALREADY) {
-            std::cerr << "curl_multi_add_handle() failed, code " << static_cast<int>(error_code) << '\n';
+        if (session->curl_ && session->curl_->handle) {
+            const CURLMcode error_code = curl_multi_add_handle(multicurl_->handle, session->curl_->handle);
+            if (error_code && error_code != CURLM_ADDED_ALREADY) {
+                std::cerr << "curl_multi_add_handle() failed, code " << static_cast<int>(error_code) << '\n';
+            }
         }
     }
     do {
@@ -147,7 +153,9 @@ std::vector<Response> MultiPerform::ReadMultiInfo(const std::function<Response(S
 
         if (info) {
             // Find current session
-            auto it = std::find_if(sessions_.begin(), sessions_.end(), [&info](const std::pair<std::shared_ptr<Session>, HttpMethod>& pair) { return pair.first->curl_->handle == info->easy_handle; });
+            auto it = std::find_if(sessions_.begin(), sessions_.end(), [&info](const std::pair<std::shared_ptr<Session>, HttpMethod>& pair) {
+                return (pair.first->curl_ && pair.first->curl_->handle) && (pair.first->curl_->handle == info->easy_handle);
+            });
             if (it == sessions_.end()) {
                 std::cerr << "Failed to find current session!" << '\n';
                 break;
@@ -161,9 +169,11 @@ std::vector<Response> MultiPerform::ReadMultiInfo(const std::function<Response(S
     } while (info);
 
     for (const auto& [session, _] : sessions_) {
-        const CURLMcode error_code = curl_multi_remove_handle(multicurl_->handle, session->curl_->handle);
-        if (error_code) {
-            std::cerr << "curl_multi_remove_handle() failed, code " << static_cast<int>(error_code) << '\n';
+        if (session->curl_ && session->curl_->handle) {
+            const CURLMcode error_code = curl_multi_remove_handle(multicurl_->handle, session->curl_->handle);
+            if (error_code) {
+                std::cerr << "curl_multi_remove_handle() failed, code " << static_cast<int>(error_code) << '\n';
+            }
         }
     }
 
@@ -171,11 +181,15 @@ std::vector<Response> MultiPerform::ReadMultiInfo(const std::function<Response(S
     std::vector<Response> sorted_responses;
     for (const auto& [session, _] : sessions_) {
         Session& current_session = *session;
-        auto it = std::find_if(responses.begin(), responses.end(), [&current_session](const Response& response) { return current_session.curl_->handle == response.curl_->handle; });
-        const Response current_response = *it; // NOLINT (performance-unnecessary-copy-initialization) False positive
-        // Erase response from original vector to increase future search speed
-        responses.erase(it);
-        sorted_responses.push_back(current_response);
+        auto it = std::find_if(responses.begin(), responses.end(), [&current_session](const Response& response) {
+            return (current_session.curl_ && current_session.curl_->handle) && (response.curl_ && response.curl_->handle) && (current_session.curl_->handle == response.curl_->handle);
+        });
+        if (it != responses.end()) {
+            const Response current_response = *it; // NOLINT (performance-unnecessary-copy-initialization) False positive
+            // Erase response from original vector to increase future search speed
+            responses.erase(it);
+            sorted_responses.push_back(current_response);
+        }
     }
     return sorted_responses;
 }

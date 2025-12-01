@@ -8,9 +8,10 @@
 
 namespace cpr {
 
+// Helper function to convert milliseconds to long
 // No way around since curl uses a long here.
 // NOLINTNEXTLINE(google-runtime-int)
-long Timeout::Milliseconds() const {
+static long MillisecondsToLong(const std::chrono::milliseconds& ms) {
     static_assert(std::is_same_v<std::chrono::milliseconds, decltype(ms)>, "Following casting expects milliseconds.");
 
     // No way around since curl uses a long here.
@@ -27,6 +28,24 @@ long Timeout::Milliseconds() const {
     // No way around since curl uses a long here.
     // NOLINTNEXTLINE(google-runtime-int)
     return static_cast<long>(ms.count());
+}
+
+// No way around since curl uses a long here.
+// NOLINTNEXTLINE(google-runtime-int)
+long Timeout::ConnectMilliseconds() const {
+    return MillisecondsToLong(connect_ms);
+}
+
+// No way around since curl uses a long here.
+// NOLINTNEXTLINE(google-runtime-int)
+long Timeout::ReadMilliseconds() const {
+    return MillisecondsToLong(read_ms);
+}
+
+// No way around since curl uses a long here.
+// NOLINTNEXTLINE(google-runtime-int)
+long Timeout::WriteMilliseconds() const {
+    return MillisecondsToLong(write_ms);
 }
 
 } // namespace cpr

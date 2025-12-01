@@ -251,6 +251,9 @@ class Session : public std::enable_shared_from_this<Session> {
   private:
     // Interceptors should be able to call the private proceed() function
     friend Interceptor;
+    
+    // Helper method to validate curl_ pointer
+    void ValidateCurlPointer() const;
     friend MultiPerform;
 
 
