@@ -54,6 +54,17 @@ class Response {
 
     Response& operator=(Response&& old) noexcept = default;
     Response& operator=(const Response& other) = default;
+
+    /**
+     * @brief Checks if the Response object is valid and properly initialized.
+     * @return true if the Response object is valid, false otherwise.
+     */
+    [[nodiscard]] bool IsValid() const noexcept {
+        // A valid Response should have either:
+        // 1. A valid status code (not 0) and no error, OR
+        // 2. An error object indicating what went wrong
+        return (status_code != 0 && error.code == ErrorCode::OK) || (error.code != ErrorCode::OK);
+    }
 };
 } // namespace cpr
 
