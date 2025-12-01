@@ -23,6 +23,7 @@ class Response {
   private:
     friend MultiPerform;
     std::shared_ptr<CurlHolder> curl_{nullptr};
+    bool is_initialized_{false}; // Flag to indicate if the response is properly initialized
 
   public:
     // Ignored here since libcurl uses a long for this.
@@ -54,6 +55,10 @@ class Response {
 
     Response& operator=(Response&& old) noexcept = default;
     Response& operator=(const Response& other) = default;
+
+    // Status合法性校验接口
+    [[nodiscard]] bool IsInitialized() const noexcept;
+    void ValidateInitialized() const;
 };
 } // namespace cpr
 

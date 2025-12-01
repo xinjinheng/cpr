@@ -82,6 +82,14 @@ enum class ErrorCode {
     UNRECOVERABLE_POLL,
     TOO_LARGE,
     /**
+     * Custom error codes for cpr
+     **/
+    NULL_POINTER_ERROR,        // Null pointer access error
+    MEMORY_ALLOCATION_ERROR,    // Memory allocation failed error
+    CONNECTION_TIMEOUT_ERROR,   // Connection timeout error
+    READ_TIMEOUT_ERROR,         // Read timeout error
+    WRITE_TIMEOUT_ERROR,        // Write timeout error
+    /**
      * An unknown error inside curl occurred.
      * Please try to reproduce it and then report it to us.
      * It might be that there is a new curl error code we are not aware yet.

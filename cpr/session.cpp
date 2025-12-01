@@ -75,7 +75,18 @@ constexpr long ON = 1L;
 // NOLINTNEXTLINE(google-runtime-int)
 constexpr long OFF = 0L;
 
+// Helper method to validate curl_ pointer
+void Session::ValidateCurlPointer() const {
+    if (!curl_) {
+        throw std::runtime_error("Session::curl_ pointer is null");
+    }
+    if (!curl_->handle) {
+        throw std::runtime_error("Session::curl_->handle pointer is null");
+    }
+}
+
 CURLcode Session::DoEasyPerform() {
+    ValidateCurlPointer();
     if (isUsedInMultiPerform) {
         std::cerr << "curl_easy_perform cannot be executed if the CURL handle is used in a MultiPerform.\n";
         return CURLcode::CURLE_FAILED_INIT;
@@ -84,6 +95,7 @@ CURLcode Session::DoEasyPerform() {
 }
 
 void Session::prepareHeader() {
+    ValidateCurlPointer();
     curl_slist* chunk = nullptr;
     for (const std::pair<const std::string, std::string>& item : header_) {
         std::string header_string = item.first;
@@ -121,6 +133,7 @@ void Session::prepareHeader() {
 }
 
 void Session::prepareProxy() {
+    ValidateCurlPointer();
     const std::string protocol = url_.str().substr(0, url_.str().find(':'));
     if (proxies_.has(protocol)) {
         curl_easy_setopt(curl_->handle, CURLOPT_PROXY, proxies_[protocol].c_str());
@@ -135,6 +148,7 @@ void Session::prepareProxy() {
 // As an alternative use SetHeader and add the token manually.
 #if LIBCURL_VERSION_NUM >= 0x073D00
 void Session::SetBearer(const Bearer& token) {
+    ValidateCurlPointer();
     // Ignore here since this has been defined by libcurl.
     curl_easy_setopt(curl_->handle, CURLOPT_HTTPAUTH, CURLAUTH_BEARER);
     curl_easy_setopt(curl_->handle, CURLOPT_XOAUTH2_BEARER, token.GetToken());
@@ -173,6 +187,7 @@ Response Session::makeDownloadRequest() {
 }
 
 void Session::prepareCommonShared() {
+    ValidateCurlPointer();
     assert(curl_->handle);
 
     // Set Header:
@@ -225,6 +240,7 @@ void Session::prepareCommonShared() {
 }
 
 void Session::prepareCommon() {
+    ValidateCurlPointer();
     assert(curl_->handle);
 
     // Everything else:
@@ -246,6 +262,7 @@ void Session::prepareCommon() {
 }
 
 void Session::prepareCommonDownload() {
+    ValidateCurlPointer();
     assert(curl_->handle);
 
     // Everything else:
@@ -273,6 +290,7 @@ Response Session::makeRequest() {
 }
 
 void Session::SetLimitRate(const LimitRate& limit_rate) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_MAX_RECV_SPEED_LARGE, limit_rate.downrate);
     curl_easy_setopt(curl_->handle, CURLOPT_MAX_SEND_SPEED_LARGE, limit_rate.uprate);
 }
@@ -282,6 +300,7 @@ const Content& Session::GetContent() const {
 }
 
 void Session::RemoveContent() {
+    ValidateCurlPointer();
     // inverse function to prepareBodyPayloadOrMultipart()
     if (std::holds_alternative<cpr::Payload>(content_) || std::holds_alternative<cpr::Body>(content_)) {
         // set default values, so curl does not send a body in subsequent requests
@@ -302,6 +321,7 @@ void Session::RemoveContent() {
 }
 
 void Session::SetReadCallback(const ReadCallback& read) {
+    ValidateCurlPointer();
     cbs_->readcb_ = read;
     curl_easy_setopt(curl_->handle, CURLOPT_INFILESIZE_LARGE, read.size);
     curl_easy_setopt(curl_->handle, CURLOPT_POSTFIELDSIZE_LARGE, read.size);
@@ -311,18 +331,21 @@ void Session::SetReadCallback(const ReadCallback& read) {
 }
 
 void Session::SetHeaderCallback(const HeaderCallback& header) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_HEADERFUNCTION, cpr::util::headerUserFunction);
     cbs_->headercb_ = header;
     curl_easy_setopt(curl_->handle, CURLOPT_HEADERDATA, &cbs_->headercb_);
 }
 
 void Session::SetWriteCallback(const WriteCallback& write) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_WRITEFUNCTION, cpr::util::writeUserFunction);
     cbs_->writecb_ = write;
     curl_easy_setopt(curl_->handle, CURLOPT_WRITEDATA, &cbs_->writecb_);
 }
 
 void Session::SetProgressCallback(const ProgressCallback& progress) {
+    ValidateCurlPointer();
     cbs_->progresscb_ = progress;
     if (isCancellable) {
         cbs_->cancellationcb_.SetProgressCallback(cbs_->progresscb_);
@@ -339,6 +362,7 @@ void Session::SetProgressCallback(const ProgressCallback& progress) {
 }
 
 void Session::SetDebugCallback(const DebugCallback& debug) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_DEBUGFUNCTION, cpr::util::debugUserFunction);
     cbs_->debugcb_ = debug;
     curl_easy_setopt(curl_->handle, CURLOPT_DEBUGDATA, &cbs_->debugcb_);
@@ -354,6 +378,7 @@ void Session::SetResolve(const Resolve& resolve) {
 }
 
 void Session::SetResolves(const std::vector<Resolve>& resolves) {
+    ValidateCurlPointer();
     curl_slist_free_all(curl_->resolveCurlList);
     curl_->resolveCurlList = nullptr;
     for (const Resolve& resolve : resolves) {
@@ -391,19 +416,23 @@ const Header& Session::GetHeader() const {
 }
 
 void Session::SetTimeout(const Timeout& timeout) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_TIMEOUT_MS, timeout.Milliseconds());
 }
 
 void Session::SetConnectTimeout(const ConnectTimeout& timeout) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_CONNECTTIMEOUT_MS, timeout.Milliseconds());
 }
 
 void Session::SetConnectionPool(const ConnectionPool& pool) {
+    ValidateCurlPointer();
     CURL* curl = curl_->handle;
     pool.SetupHandler(curl);
 }
 
 void Session::SetAuth(const Authentication& auth) {
+    ValidateCurlPointer();
     // Ignore here since this has been defined by libcurl.
     switch (auth.GetAuthMode()) {
         case AuthMode::BASIC:
@@ -434,6 +463,7 @@ void Session::SetAuth(const Authentication& auth) {
 }
 
 void Session::SetUserAgent(const UserAgent& ua) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_USERAGENT, ua.c_str());
 }
 
@@ -470,6 +500,7 @@ void Session::SetMultipart(Multipart&& multipart) {
 }
 
 void Session::SetRedirect(const Redirect& redirect) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_FOLLOWLOCATION, redirect.follow ? 1L : 0L);
     curl_easy_setopt(curl_->handle, CURLOPT_MAXREDIRS, redirect.maximum);
     curl_easy_setopt(curl_->handle, CURLOPT_UNRESTRICTED_AUTH, redirect.cont_send_cred ? 1L : 0L);
@@ -489,6 +520,7 @@ void Session::SetRedirect(const Redirect& redirect) {
 }
 
 void Session::SetCookies(const Cookies& cookies) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_COOKIELIST, "ALL");
     curl_easy_setopt(curl_->handle, CURLOPT_COOKIE, cookies.GetEncoded(*curl_).c_str());
 }
@@ -508,20 +540,24 @@ void Session::SetBodyView(BodyView body) {
 }
 
 void Session::SetLowSpeed(const LowSpeed& low_speed) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_LOW_SPEED_LIMIT, static_cast<long>(low_speed.limit));
     curl_easy_setopt(curl_->handle, CURLOPT_LOW_SPEED_TIME, static_cast<long>(low_speed.time.count())); // cppcheck-suppress y2038-unsafe-call
 }
 
 void Session::SetVerifySsl(const VerifySsl& verify) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_SSL_VERIFYPEER, verify ? ON : OFF);
     curl_easy_setopt(curl_->handle, CURLOPT_SSL_VERIFYHOST, verify ? 2L : 0L);
 }
 
 void Session::SetUnixSocket(const UnixSocket& unix_socket) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_UNIX_SOCKET_PATH, unix_socket.GetUnixSocketString());
 }
 
 void Session::SetSslOptions(const SslOptions& options) {
+    ValidateCurlPointer();
     if (!options.cert_file.empty()) {
         curl_easy_setopt(curl_->handle, CURLOPT_SSLCERT, options.cert_file.c_str());
         if (!options.cert_type.empty()) {
@@ -622,10 +658,12 @@ void Session::SetSslOptions(const SslOptions& options) {
 }
 
 void Session::SetVerbose(const Verbose& verbose) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_VERBOSE, verbose.verbose ? ON : OFF);
 }
 
 void Session::SetInterface(const Interface& iface) {
+    ValidateCurlPointer();
     if (iface.str().empty()) {
         curl_easy_setopt(curl_->handle, CURLOPT_INTERFACE, nullptr);
     } else {
@@ -634,14 +672,17 @@ void Session::SetInterface(const Interface& iface) {
 }
 
 void Session::SetLocalPort(const LocalPort& local_port) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_LOCALPORT, static_cast<long>(static_cast<uint16_t>(local_port)));
 }
 
 void Session::SetLocalPortRange(const LocalPortRange& local_port_range) {
+    ValidateCurlPointer();
     curl_easy_setopt(curl_->handle, CURLOPT_LOCALPORTRANGE, static_cast<long>(static_cast<uint16_t>(local_port_range)));
 }
 
 void Session::SetHttpVersion(const HttpVersion& version) {
+    ValidateCurlPointer();
     switch (version.code) {
         case HttpVersionCode::VERSION_NONE:
             curl_easy_setopt(curl_->handle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_NONE);
@@ -921,6 +962,7 @@ void Session::PrepareDownload(const WriteCallback& write) {
 }
 
 Response Session::Complete(CURLcode curl_error) {
+    ValidateCurlPointer();
     curl_slist* raw_cookies{nullptr};
     curl_easy_getinfo(curl_->handle, CURLINFO_COOKIELIST, &raw_cookies);
     Cookies cookies = util::parseCookies(raw_cookies);
@@ -931,6 +973,7 @@ Response Session::Complete(CURLcode curl_error) {
 }
 
 Response Session::CompleteDownload(CURLcode curl_error) {
+    ValidateCurlPointer();
     if (!cbs_->headercb_.callback) {
         curl_easy_setopt(curl_->handle, CURLOPT_HEADERFUNCTION, nullptr);
         curl_easy_setopt(curl_->handle, CURLOPT_HEADERDATA, 0);
@@ -980,6 +1023,7 @@ const std::optional<Response> Session::intercept() {
 }
 
 void Session::prepareBodyPayloadOrMultipart() const {
+    ValidateCurlPointer();
     // Either a body, multipart or a payload is allowed. Inverse function to RemoveContent()
 
     if (std::holds_alternative<cpr::Payload>(content_)) {
