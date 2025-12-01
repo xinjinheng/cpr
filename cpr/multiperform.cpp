@@ -102,9 +102,29 @@ const std::vector<std::pair<std::shared_ptr<Session>, MultiPerform::HttpMethod>>
 }
 
 void MultiPerform::DoMultiPerform() {
+    if (!multicurl_) {
+        std::cerr << "MultiPerform::DoMultiPerform: multicurl_ is null.\n";
+        return;
+    }
+    if (!multicurl_->handle) {
+        std::cerr << "MultiPerform::DoMultiPerform: multicurl_->handle is null.\n";
+        return;
+    }
     // Do multi perform until every handle has finished
     int still_running{0};
     for (const auto& [session, _] : sessions_) {
+        if (!session) {
+            std::cerr << "MultiPerform::DoMultiPerform: session is null.\n";
+            continue;
+        }
+        if (!session->curl_) {
+            std::cerr << "MultiPerform::DoMultiPerform: session->curl_ is null.\n";
+            continue;
+        }
+        if (!session->curl_->handle) {
+            std::cerr << "MultiPerform::DoMultiPerform: session->curl_->handle is null.\n";
+            continue;
+        }
         const CURLMcode error_code = curl_multi_add_handle(multicurl_->handle, session->curl_->handle);
         if (error_code && error_code != CURLM_ADDED_ALREADY) {
             std::cerr << "curl_multi_add_handle() failed, code " << static_cast<int>(error_code) << '\n';

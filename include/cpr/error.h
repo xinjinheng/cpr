@@ -88,6 +88,30 @@ enum class ErrorCode {
      * Reporting bugs: https://github.com/libcpr/cpr
      **/
     UNKNOWN_ERROR = 1000,
+    /**
+     * A null pointer was encountered where a valid pointer was expected.
+     **/
+    NULL_POINTER_ERROR = 1001,
+    /**
+     * A memory allocation failed.
+     **/
+    MEMORY_ALLOCATION_ERROR = 1002,
+    /**
+     * A timeout occurred during connection establishment.
+     **/
+    CONNECTION_TIMEOUT_ERROR = 1003,
+    /**
+     * A timeout occurred during data reading.
+     **/
+    READ_TIMEOUT_ERROR = 1004,
+    /**
+     * A timeout occurred during data writing.
+     **/
+    WRITE_TIMEOUT_ERROR = 1005,
+    /**
+     * An asynchronous operation failed.
+     **/
+    ASYNC_OPERATION_ERROR = 1006,
 };
 
 inline const std::unordered_map<ErrorCode, std::string> error_code_to_string_mapping = {{ErrorCode::OK, "OK"},
@@ -148,6 +172,12 @@ inline const std::unordered_map<ErrorCode, std::string> error_code_to_string_map
                                                                                   {ErrorCode::RECURSIVE_API_CALL, "RECURSIVE_API_CALL"},
                                                                                   {ErrorCode::AUTH_ERROR, "AUTH_ERROR"},
                                                                                   {ErrorCode::HTTP3, "HTTP3"},
+                                                                                  {ErrorCode::NULL_POINTER_ERROR, "NULL_POINTER_ERROR"},
+                                                                                  {ErrorCode::MEMORY_ALLOCATION_ERROR, "MEMORY_ALLOCATION_ERROR"},
+                                                                                  {ErrorCode::CONNECTION_TIMEOUT_ERROR, "CONNECTION_TIMEOUT_ERROR"},
+                                                                                  {ErrorCode::READ_TIMEOUT_ERROR, "READ_TIMEOUT_ERROR"},
+                                                                                  {ErrorCode::WRITE_TIMEOUT_ERROR, "WRITE_TIMEOUT_ERROR"},
+                                                                                  {ErrorCode::ASYNC_OPERATION_ERROR, "ASYNC_OPERATION_ERROR"},
                                                                                   {ErrorCode::QUIC_CONNECT_ERROR, "QUIC_CONNECT_ERROR"},
                                                                                   {ErrorCode::PROXY, "PROXY"},
                                                                                   {ErrorCode::SSL_CLIENTCERT, "SSL_CLIENTCERT"},

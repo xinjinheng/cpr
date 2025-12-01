@@ -80,10 +80,26 @@ CURLcode Session::DoEasyPerform() {
         std::cerr << "curl_easy_perform cannot be executed if the CURL handle is used in a MultiPerform.\n";
         return CURLcode::CURLE_FAILED_INIT;
     }
+    if (!curl_) {
+        std::cerr << "Session::DoEasyPerform: curl_ is null.\n";
+        return CURLcode::CURLE_FAILED_INIT;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::DoEasyPerform: curl_->handle is null.\n";
+        return CURLcode::CURLE_FAILED_INIT;
+    }
     return curl_easy_perform(curl_->handle);
 }
 
 void Session::prepareHeader() {
+    if (!curl_) {
+        std::cerr << "Session::prepareHeader: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::prepareHeader: curl_->handle is null.\n";
+        return;
+    }
     curl_slist* chunk = nullptr;
     for (const std::pair<const std::string, std::string>& item : header_) {
         std::string header_string = item.first;
@@ -121,8 +137,20 @@ void Session::prepareHeader() {
 }
 
 void Session::prepareProxy() {
+    if (!curl_) {
+        std::cerr << "Session::prepareProxy: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::prepareProxy: curl_->handle is null.\n";
+        return;
+    }
     const std::string protocol = url_.str().substr(0, url_.str().find(':'));
     if (proxies_.has(protocol)) {
+        if (!curl_ || !curl_->handle) {
+            std::cerr << "Session::prepareProxy: curl_ or curl_->handle is null.\n";
+            return;
+        }
         curl_easy_setopt(curl_->handle, CURLOPT_PROXY, proxies_[protocol].c_str());
         if (proxyAuth_.has(protocol)) {
             curl_easy_setopt(curl_->handle, CURLOPT_PROXYUSERNAME, proxyAuth_.GetUsernameUnderlying(protocol).c_str());
@@ -135,6 +163,14 @@ void Session::prepareProxy() {
 // As an alternative use SetHeader and add the token manually.
 #if LIBCURL_VERSION_NUM >= 0x073D00
 void Session::SetBearer(const Bearer& token) {
+    if (!curl_) {
+        std::cerr << "Session::SetBearer: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetBearer: curl_->handle is null.\n";
+        return;
+    }
     // Ignore here since this has been defined by libcurl.
     curl_easy_setopt(curl_->handle, CURLOPT_HTTPAUTH, CURLAUTH_BEARER);
     curl_easy_setopt(curl_->handle, CURLOPT_XOAUTH2_BEARER, token.GetToken());
@@ -143,6 +179,10 @@ void Session::SetBearer(const Bearer& token) {
 
 Session::Session() : curl_(new CurlHolder()) {
     // Set up some sensible defaults
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::Session: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_version_info_data* version_info = curl_version_info(CURLVERSION_NOW);
     const std::string version = "curl/" + std::string{version_info->version};
     curl_easy_setopt(curl_->handle, CURLOPT_USERAGENT, version.c_str());
@@ -173,6 +213,14 @@ Response Session::makeDownloadRequest() {
 }
 
 void Session::prepareCommonShared() {
+    if (!curl_) {
+        std::cerr << "Session::prepareCommonShared: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::prepareCommonShared: curl_->handle is null.\n";
+        return;
+    }
     assert(curl_->handle);
 
     // Set Header:
@@ -203,11 +251,23 @@ void Session::prepareCommonShared() {
 #if LIBCURL_VERSION_NUM >= 0x071506 // 7.21.6
     if (acceptEncoding_.empty()) {
         // Enable all supported built-in compressions
+        if (!curl_ || !curl_->handle) {
+            std::cerr << "Session::prepareCommonShared: curl_ or curl_->handle is null.\n";
+            return;
+        }
         curl_easy_setopt(curl_->handle, CURLOPT_ACCEPT_ENCODING, "");
     } else if (acceptEncoding_.disabled()) {
         // Disable curl adding the 'Accept-Encoding' header
+        if (!curl_ || !curl_->handle) {
+            std::cerr << "Session::prepareCommonShared: curl_ or curl_->handle is null.\n";
+            return;
+        }
         curl_easy_setopt(curl_->handle, CURLOPT_ACCEPT_ENCODING, nullptr);
     } else {
+        if (!curl_ || !curl_->handle) {
+            std::cerr << "Session::prepareCommonShared: curl_ or curl_->handle is null.\n";
+            return;
+        }
         curl_easy_setopt(curl_->handle, CURLOPT_ACCEPT_ENCODING, acceptEncoding_.getString().c_str());
     }
 #endif
@@ -221,10 +281,22 @@ void Session::prepareCommonShared() {
     }
 
     // Enable so we are able to retrieve certificate information:
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::prepareCommonShared: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_CERTINFO, 1L);
 }
 
 void Session::prepareCommon() {
+    if (!curl_) {
+        std::cerr << "Session::prepareCommon: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::prepareCommon: curl_->handle is null.\n";
+        return;
+    }
     assert(curl_->handle);
 
     // Everything else:
@@ -234,18 +306,34 @@ void Session::prepareCommon() {
     prepareBodyPayloadOrMultipart();
 
     if (!cbs_->writecb_.callback) {
+        if (!curl_ || !curl_->handle) {
+            std::cerr << "Session::prepareCommon: curl_ or curl_->handle is null.\n";
+            return;
+        }
         curl_easy_setopt(curl_->handle, CURLOPT_WRITEFUNCTION, cpr::util::writeFunction);
         curl_easy_setopt(curl_->handle, CURLOPT_WRITEDATA, &response_string_);
     }
 
     header_string_.clear();
     if (!cbs_->headercb_.callback) {
+        if (!curl_ || !curl_->handle) {
+            std::cerr << "Session::prepareCommon: curl_ or curl_->handle is null.\n";
+            return;
+        }
         curl_easy_setopt(curl_->handle, CURLOPT_HEADERFUNCTION, cpr::util::writeFunction);
         curl_easy_setopt(curl_->handle, CURLOPT_HEADERDATA, &header_string_);
     }
 }
 
 void Session::prepareCommonDownload() {
+    if (!curl_) {
+        std::cerr << "Session::prepareCommonDownload: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::prepareCommonDownload: curl_->handle is null.\n";
+        return;
+    }
     assert(curl_->handle);
 
     // Everything else:
@@ -273,6 +361,10 @@ Response Session::makeRequest() {
 }
 
 void Session::SetLimitRate(const LimitRate& limit_rate) {
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetLimitRate: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_MAX_RECV_SPEED_LARGE, limit_rate.downrate);
     curl_easy_setopt(curl_->handle, CURLOPT_MAX_SEND_SPEED_LARGE, limit_rate.uprate);
 }
@@ -285,6 +377,10 @@ void Session::RemoveContent() {
     // inverse function to prepareBodyPayloadOrMultipart()
     if (std::holds_alternative<cpr::Payload>(content_) || std::holds_alternative<cpr::Body>(content_)) {
         // set default values, so curl does not send a body in subsequent requests
+        if (!curl_ || !curl_->handle) {
+            std::cerr << "Session::ClearBody: curl_ or curl_->handle is null.\n";
+            return;
+        }
         curl_easy_setopt(curl_->handle, CURLOPT_POSTFIELDSIZE_LARGE, -1);
         curl_easy_setopt(curl_->handle, CURLOPT_COPYPOSTFIELDS, nullptr);
     } else if (std::holds_alternative<cpr::Multipart>(content_)) {
@@ -303,6 +399,10 @@ void Session::RemoveContent() {
 
 void Session::SetReadCallback(const ReadCallback& read) {
     cbs_->readcb_ = read;
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetReadCallback: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_INFILESIZE_LARGE, read.size);
     curl_easy_setopt(curl_->handle, CURLOPT_POSTFIELDSIZE_LARGE, read.size);
     curl_easy_setopt(curl_->handle, CURLOPT_READFUNCTION, cpr::util::readUserFunction);
@@ -311,6 +411,10 @@ void Session::SetReadCallback(const ReadCallback& read) {
 }
 
 void Session::SetHeaderCallback(const HeaderCallback& header) {
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetHeaderCallback: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_HEADERFUNCTION, cpr::util::headerUserFunction);
     cbs_->headercb_ = header;
     curl_easy_setopt(curl_->handle, CURLOPT_HEADERDATA, &cbs_->headercb_);
@@ -329,16 +433,32 @@ void Session::SetProgressCallback(const ProgressCallback& progress) {
         return;
     }
 #if LIBCURL_VERSION_NUM < 0x072000 // 7.32.0
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetProgressCallback: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_PROGRESSFUNCTION, cpr::util::progressUserFunction<ProgressCallback>);
     curl_easy_setopt(curl_->handle, CURLOPT_PROGRESSDATA, &cbs_->progresscb_);
 #else
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetProgressCallback: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_XFERINFOFUNCTION, cpr::util::progressUserFunction<ProgressCallback>);
     curl_easy_setopt(curl_->handle, CURLOPT_XFERINFODATA, &cbs_->progresscb_);
 #endif
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetProgressCallback: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_NOPROGRESS, 0L);
 }
 
 void Session::SetDebugCallback(const DebugCallback& debug) {
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetDebugCallback: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_DEBUGFUNCTION, cpr::util::debugUserFunction);
     cbs_->debugcb_ = debug;
     curl_easy_setopt(curl_->handle, CURLOPT_DEBUGDATA, &cbs_->debugcb_);
@@ -354,6 +474,14 @@ void Session::SetResolve(const Resolve& resolve) {
 }
 
 void Session::SetResolves(const std::vector<Resolve>& resolves) {
+    if (!curl_) {
+        std::cerr << "Session::SetResolves: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetResolves: curl_->handle is null.\n";
+        return;
+    }
     curl_slist_free_all(curl_->resolveCurlList);
     curl_->resolveCurlList = nullptr;
     for (const Resolve& resolve : resolves) {
@@ -391,7 +519,16 @@ const Header& Session::GetHeader() const {
 }
 
 void Session::SetTimeout(const Timeout& timeout) {
-    curl_easy_setopt(curl_->handle, CURLOPT_TIMEOUT_MS, timeout.Milliseconds());
+    // Set total timeout
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetTimeout: curl_ or curl_->handle is null.\n";
+        return;
+    }
+    curl_easy_setopt(curl_->handle, CURLOPT_TIMEOUT_MS, timeout.ReadMilliseconds());
+    // Set connect timeout
+    curl_easy_setopt(curl_->handle, CURLOPT_CONNECTTIMEOUT_MS, timeout.ConnectMilliseconds());
+    // Set low speed timeout (read timeout)
+    curl_easy_setopt(curl_->handle, CURLOPT_LOW_SPEED_TIME, static_cast<long>(timeout.ReadMilliseconds() / 1000));
 }
 
 void Session::SetConnectTimeout(const ConnectTimeout& timeout) {
@@ -399,6 +536,14 @@ void Session::SetConnectTimeout(const ConnectTimeout& timeout) {
 }
 
 void Session::SetConnectionPool(const ConnectionPool& pool) {
+    if (!curl_) {
+        std::cerr << "Session::SetConnectionPool: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetConnectionPool: curl_->handle is null.\n";
+        return;
+    }
     CURL* curl = curl_->handle;
     pool.SetupHandler(curl);
 }
@@ -407,22 +552,42 @@ void Session::SetAuth(const Authentication& auth) {
     // Ignore here since this has been defined by libcurl.
     switch (auth.GetAuthMode()) {
         case AuthMode::BASIC:
+            if (!curl_ || !curl_->handle) {
+                std::cerr << "Session::SetAuth: curl_ or curl_->handle is null.\n";
+                break;
+            }
             curl_easy_setopt(curl_->handle, CURLOPT_HTTPAUTH, CURLAUTH_BASIC);
             curl_easy_setopt(curl_->handle, CURLOPT_USERPWD, auth.GetAuthString());
             break;
         case AuthMode::DIGEST:
+            if (!curl_ || !curl_->handle) {
+                std::cerr << "Session::SetAuth: curl_ or curl_->handle is null.\n";
+                break;
+            }
             curl_easy_setopt(curl_->handle, CURLOPT_HTTPAUTH, CURLAUTH_DIGEST);
             curl_easy_setopt(curl_->handle, CURLOPT_USERPWD, auth.GetAuthString());
             break;
         case AuthMode::NTLM:
+            if (!curl_ || !curl_->handle) {
+                std::cerr << "Session::SetAuth: curl_ or curl_->handle is null.\n";
+                break;
+            }
             curl_easy_setopt(curl_->handle, CURLOPT_HTTPAUTH, CURLAUTH_NTLM);
             curl_easy_setopt(curl_->handle, CURLOPT_USERPWD, auth.GetAuthString());
             break;
         case AuthMode::NEGOTIATE:
+            if (!curl_ || !curl_->handle) {
+                std::cerr << "Session::SetAuth: curl_ or curl_->handle is null.\n";
+                break;
+            }
             curl_easy_setopt(curl_->handle, CURLOPT_HTTPAUTH, CURLAUTH_NEGOTIATE);
             curl_easy_setopt(curl_->handle, CURLOPT_USERPWD, auth.GetAuthString());
             break;
         case AuthMode::ANY:
+            if (!curl_ || !curl_->handle) {
+                std::cerr << "Session::SetAuth: curl_ or curl_->handle is null.\n";
+                break;
+            }
             curl_easy_setopt(curl_->handle, CURLOPT_HTTPAUTH, CURLAUTH_ANY);
             curl_easy_setopt(curl_->handle, CURLOPT_USERPWD, auth.GetAuthString());
             break;
@@ -434,6 +599,14 @@ void Session::SetAuth(const Authentication& auth) {
 }
 
 void Session::SetUserAgent(const UserAgent& ua) {
+    if (!curl_) {
+        std::cerr << "Session::SetUserAgent: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetUserAgent: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_USERAGENT, ua.c_str());
 }
 
@@ -470,6 +643,14 @@ void Session::SetMultipart(Multipart&& multipart) {
 }
 
 void Session::SetRedirect(const Redirect& redirect) {
+    if (!curl_) {
+        std::cerr << "Session::SetRedirect: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetRedirect: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_FOLLOWLOCATION, redirect.follow ? 1L : 0L);
     curl_easy_setopt(curl_->handle, CURLOPT_MAXREDIRS, redirect.maximum);
     curl_easy_setopt(curl_->handle, CURLOPT_UNRESTRICTED_AUTH, redirect.cont_send_cred ? 1L : 0L);
@@ -485,10 +666,26 @@ void Session::SetRedirect(const Redirect& redirect) {
     if (any(redirect.post_flags & PostRedirectFlags::POST_303)) {
         mask |= CURL_REDIR_POST_303;
     }
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetRedirect: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_POSTREDIR, mask);
 }
 
 void Session::SetCookies(const Cookies& cookies) {
+    if (!curl_) {
+        std::cerr << "Session::SetCookies: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetCookies: curl_->handle is null.\n";
+        return;
+    }
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::SetCookies: curl_ or curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_COOKIELIST, "ALL");
     curl_easy_setopt(curl_->handle, CURLOPT_COOKIE, cookies.GetEncoded(*curl_).c_str());
 }
@@ -508,20 +705,52 @@ void Session::SetBodyView(BodyView body) {
 }
 
 void Session::SetLowSpeed(const LowSpeed& low_speed) {
+    if (!curl_) {
+        std::cerr << "Session::SetLowSpeed: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetLowSpeed: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_LOW_SPEED_LIMIT, static_cast<long>(low_speed.limit));
     curl_easy_setopt(curl_->handle, CURLOPT_LOW_SPEED_TIME, static_cast<long>(low_speed.time.count())); // cppcheck-suppress y2038-unsafe-call
 }
 
 void Session::SetVerifySsl(const VerifySsl& verify) {
+    if (!curl_) {
+        std::cerr << "Session::SetVerifySsl: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetVerifySsl: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_SSL_VERIFYPEER, verify ? ON : OFF);
     curl_easy_setopt(curl_->handle, CURLOPT_SSL_VERIFYHOST, verify ? 2L : 0L);
 }
 
 void Session::SetUnixSocket(const UnixSocket& unix_socket) {
+    if (!curl_) {
+        std::cerr << "Session::SetUnixSocket: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetUnixSocket: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_UNIX_SOCKET_PATH, unix_socket.GetUnixSocketString());
 }
 
 void Session::SetSslOptions(const SslOptions& options) {
+    if (!curl_) {
+        std::cerr << "Session::SetSslOptions: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetSslOptions: curl_->handle is null.\n";
+        return;
+    }
     if (!options.cert_file.empty()) {
         curl_easy_setopt(curl_->handle, CURLOPT_SSLCERT, options.cert_file.c_str());
         if (!options.cert_type.empty()) {
@@ -622,10 +851,26 @@ void Session::SetSslOptions(const SslOptions& options) {
 }
 
 void Session::SetVerbose(const Verbose& verbose) {
+    if (!curl_) {
+        std::cerr << "Session::SetVerbose: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetVerbose: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_VERBOSE, verbose.verbose ? ON : OFF);
 }
 
 void Session::SetInterface(const Interface& iface) {
+    if (!curl_) {
+        std::cerr << "Session::SetInterface: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetInterface: curl_->handle is null.\n";
+        return;
+    }
     if (iface.str().empty()) {
         curl_easy_setopt(curl_->handle, CURLOPT_INTERFACE, nullptr);
     } else {
@@ -634,14 +879,38 @@ void Session::SetInterface(const Interface& iface) {
 }
 
 void Session::SetLocalPort(const LocalPort& local_port) {
+    if (!curl_) {
+        std::cerr << "Session::SetLocalPort: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetLocalPort: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_LOCALPORT, static_cast<long>(static_cast<uint16_t>(local_port)));
 }
 
 void Session::SetLocalPortRange(const LocalPortRange& local_port_range) {
+    if (!curl_) {
+        std::cerr << "Session::SetLocalPortRange: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetLocalPortRange: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_LOCALPORTRANGE, static_cast<long>(static_cast<uint16_t>(local_port_range)));
 }
 
 void Session::SetHttpVersion(const HttpVersion& version) {
+    if (!curl_) {
+        std::cerr << "Session::SetHttpVersion: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetHttpVersion: curl_->handle is null.\n";
+        return;
+    }
     switch (version.code) {
         case HttpVersionCode::VERSION_NONE:
             curl_easy_setopt(curl_->handle, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_NONE);
@@ -690,11 +959,27 @@ void Session::SetHttpVersion(const HttpVersion& version) {
 }
 
 void Session::SetRange(const Range& range) {
+    if (!curl_) {
+        std::cerr << "Session::SetRange: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetRange: curl_->handle is null.\n";
+        return;
+    }
     const std::string range_str = range.str();
     curl_easy_setopt(curl_->handle, CURLOPT_RANGE, range_str.c_str());
 }
 
 void Session::SetMultiRange(const MultiRange& multi_range) {
+    if (!curl_) {
+        std::cerr << "Session::SetMultiRange: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetMultiRange: curl_->handle is null.\n";
+        return;
+    }
     const std::string multi_range_str = multi_range.str();
     curl_easy_setopt(curl_->handle, CURLOPT_RANGE, multi_range_str.c_str());
 }
@@ -712,7 +997,19 @@ void Session::SetAcceptEncoding(AcceptEncoding&& accept_encoding) {
 }
 
 cpr_off_t Session::GetDownloadFileLength() {
+    if (!curl_) {
+        std::cerr << "Session::GetDownloadFileLength: curl_ is null.\n";
+        return -1;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::GetDownloadFileLength: curl_->handle is null.\n";
+        return -1;
+    }
     cpr_off_t downloadFileLength = -1;
+    if (!curl_ || !curl_->handle) {
+        std::cerr << "Session::GetDownloadFileLength: curl_ or curl_->handle is null.\n";
+        return downloadFileLength;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_URL, url_.c_str());
 
     prepareProxy();
@@ -834,6 +1131,14 @@ std::string Session::GetFullRequestUrl() {
 }
 
 void Session::PrepareDelete() {
+    if (!curl_) {
+        std::cerr << "Session::PrepareDelete: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PrepareDelete: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_HTTPGET, 0L);
     curl_easy_setopt(curl_->handle, CURLOPT_NOBODY, 0L);
     curl_easy_setopt(curl_->handle, CURLOPT_CUSTOMREQUEST, "DELETE");
@@ -841,6 +1146,14 @@ void Session::PrepareDelete() {
 }
 
 void Session::PrepareGet() {
+    if (!curl_) {
+        std::cerr << "Session::PrepareGet: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PrepareGet: curl_->handle is null.\n";
+        return;
+    }
     // In case there is a body or payload for this request, we create a custom GET-Request since a
     // GET-Request with body is based on the HTTP RFC **not** a leagal request.
     if (hasBodyOrPayload()) {
@@ -855,24 +1168,56 @@ void Session::PrepareGet() {
 }
 
 void Session::PrepareHead() {
+    if (!curl_) {
+        std::cerr << "Session::PrepareHead: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PrepareHead: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_NOBODY, 1L);
     curl_easy_setopt(curl_->handle, CURLOPT_CUSTOMREQUEST, nullptr);
     prepareCommon();
 }
 
 void Session::PrepareOptions() {
+    if (!curl_) {
+        std::cerr << "Session::PrepareOptions: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PrepareOptions: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_NOBODY, 0L);
     curl_easy_setopt(curl_->handle, CURLOPT_CUSTOMREQUEST, "OPTIONS");
     prepareCommon();
 }
 
 void Session::PreparePatch() {
+    if (!curl_) {
+        std::cerr << "Session::PreparePatch: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PreparePatch: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_NOBODY, 0L);
     curl_easy_setopt(curl_->handle, CURLOPT_CUSTOMREQUEST, "PATCH");
     prepareCommon();
 }
 
 void Session::PreparePost() {
+    if (!curl_) {
+        std::cerr << "Session::PreparePost: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PreparePost: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_NOBODY, 0L);
 
     // In case there is no body or payload set it to an empty post:
@@ -886,6 +1231,14 @@ void Session::PreparePost() {
 }
 
 void Session::PreparePut() {
+    if (!curl_) {
+        std::cerr << "Session::PreparePut: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PreparePut: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_NOBODY, 0L);
     if (!hasBodyOrPayload() && cbs_->readcb_.callback) {
         /**
@@ -901,6 +1254,14 @@ void Session::PreparePut() {
 }
 
 void Session::PrepareDownload(std::ofstream& file) {
+    if (!curl_) {
+        std::cerr << "Session::PrepareDownload: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PrepareDownload: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_NOBODY, 0L);
     curl_easy_setopt(curl_->handle, CURLOPT_HTTPGET, 1);
     curl_easy_setopt(curl_->handle, CURLOPT_WRITEFUNCTION, cpr::util::writeFileFunction);
@@ -911,6 +1272,14 @@ void Session::PrepareDownload(std::ofstream& file) {
 }
 
 void Session::PrepareDownload(const WriteCallback& write) {
+    if (!curl_) {
+        std::cerr << "Session::PrepareDownload: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::PrepareDownload: curl_->handle is null.\n";
+        return;
+    }
     curl_easy_setopt(curl_->handle, CURLOPT_NOBODY, 0L);
     curl_easy_setopt(curl_->handle, CURLOPT_HTTPGET, 1);
     curl_easy_setopt(curl_->handle, CURLOPT_CUSTOMREQUEST, nullptr);
@@ -921,6 +1290,14 @@ void Session::PrepareDownload(const WriteCallback& write) {
 }
 
 Response Session::Complete(CURLcode curl_error) {
+    if (!curl_) {
+        std::cerr << "Session::Complete: curl_ is null.\n";
+        return Response(nullptr, "", "", Cookies{}, Error(ErrorCode::NULL_POINTER_ERROR, "curl_ is null"));
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::Complete: curl_->handle is null.\n";
+        return Response(curl_, "", "", Cookies{}, Error(ErrorCode::NULL_POINTER_ERROR, "curl_->handle is null"));
+    }
     curl_slist* raw_cookies{nullptr};
     curl_easy_getinfo(curl_->handle, CURLINFO_COOKIELIST, &raw_cookies);
     Cookies cookies = util::parseCookies(raw_cookies);
@@ -931,6 +1308,14 @@ Response Session::Complete(CURLcode curl_error) {
 }
 
 Response Session::CompleteDownload(CURLcode curl_error) {
+    if (!curl_) {
+        std::cerr << "Session::CompleteDownload: curl_ is null.\n";
+        return Response(nullptr, "", "", Cookies{}, Error(ErrorCode::NULL_POINTER_ERROR, "curl_ is null"));
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::CompleteDownload: curl_->handle is null.\n";
+        return Response(curl_, "", "", Cookies{}, Error(ErrorCode::NULL_POINTER_ERROR, "curl_->handle is null"));
+    }
     if (!cbs_->headercb_.callback) {
         curl_easy_setopt(curl_->handle, CURLOPT_HEADERFUNCTION, nullptr);
         curl_easy_setopt(curl_->handle, CURLOPT_HEADERDATA, 0);
@@ -980,6 +1365,14 @@ const std::optional<Response> Session::intercept() {
 }
 
 void Session::prepareBodyPayloadOrMultipart() const {
+    if (!curl_) {
+        std::cerr << "Session::prepareBodyPayloadOrMultipart: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::prepareBodyPayloadOrMultipart: curl_->handle is null.\n";
+        return;
+    }
     // Either a body, multipart or a payload is allowed. Inverse function to RemoveContent()
 
     if (std::holds_alternative<cpr::Payload>(content_)) {
@@ -1101,6 +1494,14 @@ void Session::SetOption(const ConnectionPool& pool) { SetConnectionPool(pool); }
 // clang-format on
 
 void Session::SetCancellationParam(std::shared_ptr<std::atomic_bool> param) {
+    if (!curl_) {
+        std::cerr << "Session::SetCancellationParam: curl_ is null.\n";
+        return;
+    }
+    if (!curl_->handle) {
+        std::cerr << "Session::SetCancellationParam: curl_->handle is null.\n";
+        return;
+    }
     cbs_->cancellationcb_ = CancellationCallback{std::move(param)};
     isCancellable = true;
 #if LIBCURL_VERSION_NUM < 0x072000 // 7.32.0
